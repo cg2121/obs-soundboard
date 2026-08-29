@@ -128,6 +128,25 @@
          </property>
         </widget>
        </item>
+       <item>
+        <widget class="QPushButton" name="urlButton">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>FromURL</string>
+         </property>
+        </widget>
+       </item>
       </layout>
      </item>
      <item row="2" column="1">

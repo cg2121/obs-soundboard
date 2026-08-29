@@ -17,7 +17,9 @@
 #include <QAction>
 #include <QDockWidget>
 #include <QDragEnterEvent>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
@@ -25,6 +27,10 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QObject>
+#include <QPainter>
+#include <QPixmap>
+#include <QStandardPaths>
+#include <QUrl>
 
 #include "moc_Soundboard.cpp"
 
@@ -34,6 +40,27 @@
 #define MainStr(str) QString(obs_frontend_get_locale_string(str))
 
 namespace {
+// Recolors a monochrome icon to match "color", so it stays visible on any
+// OBS theme (built-in or third-party) instead of a hardcoded black/white.
+QIcon tintedIcon(const QString &path, const QColor &color)
+{
+	QIcon icon(path);
+	QSize size = icon.actualSize(QSize(32, 32));
+	QPixmap pixmap = icon.pixmap(size);
+
+	QPixmap tinted(pixmap.size());
+	tinted.setDevicePixelRatio(pixmap.devicePixelRatio());
+	tinted.fill(Qt::transparent);
+
+	QPainter painter(&tinted);
+	painter.drawPixmap(0, 0, pixmap);
+	painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+	painter.fillRect(pixmap.rect(), color);
+	painter.end();
+
+	return QIcon(tinted);
+}
+
 QString getDefaultString(QString name = "")
 {
 	if (name.isEmpty())
@@ -75,6 +102,10 @@ void onEvent(enum obs_frontend_event event, void *data)
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
 		sb->clear();
+		break;
+	case OBS_FRONTEND_EVENT_THEME_CHANGED:
+		sb->updateThemedIcons();
+		break;
 	default:
 		break;
 	};
@@ -85,6 +116,8 @@ Soundboard::Soundboard(QWidget *parent) : QWidget(parent), ui(new Ui_Soundboard)
 {
 	ui->setupUi(this);
 	ui->list->SetGridMode(true);
+
+	updateThemedIcons();
 
 	for (QAction *x : ui->toolbar->actions()) {
 		QWidget *temp = ui->toolbar->widgetForAction(x);
@@ -118,6 +151,12 @@ Soundboard::~Soundboard()
 {
 	obs_frontend_remove_event_callback(onEvent, this);
 	obs_frontend_remove_save_callback(onSave, this);
+}
+
+void Soundboard::updateThemedIcons()
+{
+	QColor color = palette().color(QPalette::WindowText);
+	ui->actionAddMultiple->setIcon(tintedIcon(":/soundboard-icons/add-multiple.svg", color));
 }
 
 MediaObj *Soundboard::getCurrentMediaObj()
@@ -332,8 +371,15 @@ void Soundboard::play(MediaObj *obj)
 
 	OBSDataAutoRelease settings = obs_data_create();
 	obs_data_set_bool(settings, "looping", obj->loopEnabled());
-	obs_data_set_string(settings, "local_file", QT_TO_UTF8(path));
+	// NOTE: even for remote URLs, we intentionally use "local_file" + is_local_file=true
+	// instead of "input" + is_local_file=false. libavformat opens http(s) URLs the same
+	// way regardless of which field carries the string, but is_local_file=false makes OBS
+	// treat the source as a live network stream: on EOF it assumes a disconnect and
+	// periodically reconnects/replays it instead of just stopping. is_local_file=true keeps
+	// direct URL streaming (no download/caching) while playing the file exactly once.
 	obs_data_set_bool(settings, "is_local_file", true);
+	obs_data_set_string(settings, "local_file", QT_TO_UTF8(path));
+
 	obs_source_update(source, settings);
 
 	ui->list->setCurrentItem(item);
@@ -383,6 +429,16 @@ void Soundboard::on_actionAdd_triggered()
 
 	edit.setName(getDefaultString());
 	edit.exec();
+}
+
+void Soundboard::on_actionAddMultiple_triggered()
+{
+	QString folder = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+	QStringList files = QFileDialog::getOpenFileNames(this, QTStr("OpenAudioFile"), folder,
+							    ("Audio (*.mp3 *.aac *.ogg *.wav *.flac)"));
+
+	for (const QString &path : files)
+		add(QFileInfo(path).completeBaseName(), path);
 }
 
 void Soundboard::on_actionEdit_triggered()
@@ -551,12 +607,23 @@ void Soundboard::dropEvent(QDropEvent *event)
 
 	foreach(const QUrl &url, event->mimeData()->urls())
 	{
+		if (!url.isLocalFile()) {
+			QString ext = QFileInfo(url.path()).suffix();
+
+			if (!supportedExt.contains(ext, Qt::CaseInsensitive))
+				continue;
+
+			QString name = QFileInfo(url.path()).completeBaseName();
+			add(name, url.toString());
+			continue;
+		}
+
 		QString path = url.toLocalFile();
 		QFileInfo fi(path);
-		QString name = fi.fileName();
+		QString name = fi.completeBaseName();
 		QString ext = fi.suffix();
 
-		if (!supportedExt.contains(ext))
+		if (!supportedExt.contains(ext, Qt::CaseInsensitive))
 			continue;
 
 		add(name, path);

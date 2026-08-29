@@ -84,6 +84,7 @@
          <bool>false</bool>
         </property>
         <addaction name="actionAdd"/>
+        <addaction name="actionAddMultiple"/>
         <addaction name="actionRemove"/>
         <addaction name="separator"/>
         <addaction name="actionEdit"/>
@@ -109,6 +110,18 @@
    </property>
    <property name="class" stdset="0">
     <string>icon-plus</string>
+   </property>
+  </action>
+  <action name="actionAddMultiple">
+   <property name="icon">
+    <iconset>
+     <normaloff>:/soundboard-icons/add-multiple.svg</normaloff>:/soundboard-icons/add-multiple.svg</iconset>
+   </property>
+   <property name="text">
+    <string>AddMultipleSounds</string>
+   </property>
+   <property name="iconVisibleInMenu">
+    <bool>false</bool>
    </property>
   </action>
   <action name="actionRemove">
@@ -168,6 +181,7 @@
  </customwidgets>
  <resources>
   <include location="obs.qrc"/>
+  <include location="../resources/resources.qrc"/>
  </resources>
  <connections/>
 </ui>

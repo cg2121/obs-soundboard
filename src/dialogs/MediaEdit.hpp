@@ -15,6 +15,7 @@ private:
 
 private slots:
 	void on_browseButton_clicked();
+	void on_urlButton_clicked();
 	void on_buttonBox_clicked(QAbstractButton *button);
 
 public:

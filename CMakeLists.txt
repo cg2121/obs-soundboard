@@ -54,6 +54,7 @@ target_sources(
     src/forms/MediaControls.ui
     src/forms/MediaEdit.ui
     src/forms/Soundboard.ui
+    src/resources/resources.qrc
     src/Soundboard.hpp
     src/Soundboard.cpp
     src/plugin-support.c.in
