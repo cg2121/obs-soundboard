@@ -8,7 +8,10 @@
 
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QStandardPaths>
+#include <QUrl>
 
 #include "moc_MediaEdit.cpp"
 
@@ -71,6 +74,34 @@ void MediaEdit::on_browseButton_clicked()
 
 	if (!fileName.isEmpty())
 		ui->path->setText(fileName);
+}
+
+void MediaEdit::on_urlButton_clicked()
+{
+	bool ok;
+	QString text = QInputDialog::getText(this, QTStr("EnterURL.Title"), QTStr("EnterURL.Text"), QLineEdit::Normal,
+					      "", &ok);
+
+	if (!ok || text.isEmpty())
+		return;
+
+	QUrl url(text);
+
+	if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https")) {
+		QMessageBox::warning(this, QTStr("InvalidURL.Title"), QTStr("InvalidURL.Text"));
+		return;
+	}
+
+	ui->path->setText(text);
+
+	QString name = ui->name->text();
+
+	if (name.isEmpty() || name == origText) {
+		QString base = QFileInfo(url.path()).completeBaseName();
+
+		if (!base.isEmpty())
+			ui->name->setText(base);
+	}
 }
 
 void MediaEdit::on_buttonBox_clicked(QAbstractButton *button)

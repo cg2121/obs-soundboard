@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/soundboard-icons">
+        <file alias="add-multiple.svg">icons/add-multiple.svg</file>
+    </qresource>
+</RCC>

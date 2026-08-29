@@ -34,6 +34,7 @@ private:
 private slots:
 	void on_list_itemClicked();
 	void on_actionAdd_triggered();
+	void on_actionAddMultiple_triggered();
 	void on_actionRemove_triggered();
 	void on_actionEdit_triggered();
 	void updateActions();

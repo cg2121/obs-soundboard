@@ -17,6 +17,7 @@
 #include <QAction>
 #include <QDockWidget>
 #include <QDragEnterEvent>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QLineEdit>
 #include <QListWidget>
@@ -25,6 +26,8 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QObject>
+#include <QStandardPaths>
+#include <QUrl>
 
 #include "moc_Soundboard.cpp"
 
@@ -332,8 +335,15 @@ void Soundboard::play(MediaObj *obj)
 
 	OBSDataAutoRelease settings = obs_data_create();
 	obs_data_set_bool(settings, "looping", obj->loopEnabled());
-	obs_data_set_string(settings, "local_file", QT_TO_UTF8(path));
+	// NOTE: even for remote URLs, we intentionally use "local_file" + is_local_file=true
+	// instead of "input" + is_local_file=false. libavformat opens http(s) URLs the same
+	// way regardless of which field carries the string, but is_local_file=false makes OBS
+	// treat the source as a live network stream: on EOF it assumes a disconnect and
+	// periodically reconnects/replays it instead of just stopping. is_local_file=true keeps
+	// direct URL streaming (no download/caching) while playing the file exactly once.
 	obs_data_set_bool(settings, "is_local_file", true);
+	obs_data_set_string(settings, "local_file", QT_TO_UTF8(path));
+
 	obs_source_update(source, settings);
 
 	ui->list->setCurrentItem(item);
@@ -383,6 +393,16 @@ void Soundboard::on_actionAdd_triggered()
 
 	edit.setName(getDefaultString());
 	edit.exec();
+}
+
+void Soundboard::on_actionAddMultiple_triggered()
+{
+	QString folder = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+	QStringList files = QFileDialog::getOpenFileNames(this, QTStr("OpenAudioFile"), folder,
+							    ("Audio (*.mp3 *.aac *.ogg *.wav *.flac)"));
+
+	for (const QString &path : files)
+		add(QFileInfo(path).completeBaseName(), path);
 }
 
 void Soundboard::on_actionEdit_triggered()
@@ -551,12 +571,23 @@ void Soundboard::dropEvent(QDropEvent *event)
 
 	foreach(const QUrl &url, event->mimeData()->urls())
 	{
+		if (!url.isLocalFile()) {
+			QString ext = QFileInfo(url.path()).suffix();
+
+			if (!supportedExt.contains(ext, Qt::CaseInsensitive))
+				continue;
+
+			QString name = QFileInfo(url.path()).completeBaseName();
+			add(name, url.toString());
+			continue;
+		}
+
 		QString path = url.toLocalFile();
 		QFileInfo fi(path);
-		QString name = fi.fileName();
+		QString name = fi.completeBaseName();
 		QString ext = fi.suffix();
 
-		if (!supportedExt.contains(ext))
+		if (!supportedExt.contains(ext, Qt::CaseInsensitive))
 			continue;
 
 		add(name, path);
