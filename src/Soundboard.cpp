@@ -19,6 +19,7 @@
 #include <QDragEnterEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
@@ -26,6 +27,8 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QObject>
+#include <QPainter>
+#include <QPixmap>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -37,6 +40,27 @@
 #define MainStr(str) QString(obs_frontend_get_locale_string(str))
 
 namespace {
+// Recolors a monochrome icon to match "color", so it stays visible on any
+// OBS theme (built-in or third-party) instead of a hardcoded black/white.
+QIcon tintedIcon(const QString &path, const QColor &color)
+{
+	QIcon icon(path);
+	QSize size = icon.actualSize(QSize(32, 32));
+	QPixmap pixmap = icon.pixmap(size);
+
+	QPixmap tinted(pixmap.size());
+	tinted.setDevicePixelRatio(pixmap.devicePixelRatio());
+	tinted.fill(Qt::transparent);
+
+	QPainter painter(&tinted);
+	painter.drawPixmap(0, 0, pixmap);
+	painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+	painter.fillRect(pixmap.rect(), color);
+	painter.end();
+
+	return QIcon(tinted);
+}
+
 QString getDefaultString(QString name = "")
 {
 	if (name.isEmpty())
@@ -78,6 +102,10 @@ void onEvent(enum obs_frontend_event event, void *data)
 		break;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
 		sb->clear();
+		break;
+	case OBS_FRONTEND_EVENT_THEME_CHANGED:
+		sb->updateThemedIcons();
+		break;
 	default:
 		break;
 	};
@@ -88,6 +116,8 @@ Soundboard::Soundboard(QWidget *parent) : QWidget(parent), ui(new Ui_Soundboard)
 {
 	ui->setupUi(this);
 	ui->list->SetGridMode(true);
+
+	updateThemedIcons();
 
 	for (QAction *x : ui->toolbar->actions()) {
 		QWidget *temp = ui->toolbar->widgetForAction(x);
@@ -121,6 +151,12 @@ Soundboard::~Soundboard()
 {
 	obs_frontend_remove_event_callback(onEvent, this);
 	obs_frontend_remove_save_callback(onSave, this);
+}
+
+void Soundboard::updateThemedIcons()
+{
+	QColor color = palette().color(QPalette::WindowText);
+	ui->actionAddMultiple->setIcon(tintedIcon(":/soundboard-icons/add-multiple.svg", color));
 }
 
 MediaObj *Soundboard::getCurrentMediaObj()

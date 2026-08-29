@@ -62,6 +62,7 @@ public:
 	void load(OBSData saveData);
 
 	void createSource();
+	void updateThemedIcons();
 
 protected:
 	virtual void dragEnterEvent(QDragEnterEvent *event) override;
