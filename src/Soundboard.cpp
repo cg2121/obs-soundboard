@@ -257,21 +257,30 @@ void Soundboard::load(OBSData saveData)
 	loadMedia(array.Get());
 
 	const char *geometry = obs_data_get_string(saveData, "dock_geometry");
-
-	if (geometry && *geometry)
-		dock->restoreGeometry(QByteArray::fromBase64(QByteArray(geometry)));
-
 	const auto dockArea = static_cast<Qt::DockWidgetArea>(obs_data_get_int(saveData, "dock_area"));
-
-	if (dockArea)
-		window->addDockWidget(dockArea, dock);
-
-	bool visible = obs_data_get_bool(saveData, "dock_visible");
-	dock->setVisible(visible);
 
 	obs_data_set_default_bool(saveData, "dock_floating", true);
 	bool floating = obs_data_get_bool(saveData, "dock_floating");
-	dock->setFloating(floating);
+
+	/* The dock is registered with obs_frontend_add_dock_by_id, so OBS has
+	 * already restored its position and size from its own dock state by the
+	 * time the scene collection is loaded. Only place the dock ourselves when
+	 * it is floating (the saved geometry is only meaningful then) or when OBS
+	 * did not dock it. Calling addDockWidget on a dock that is already docked
+	 * moves it to the end of the area (bottom right) and resets its size. */
+	if (floating) {
+		if (!dock->isFloating())
+			dock->setFloating(true);
+		if (geometry && *geometry)
+			dock->restoreGeometry(QByteArray::fromBase64(QByteArray(geometry)));
+	} else if (dock->isFloating()) {
+		if (dockArea)
+			window->addDockWidget(dockArea, dock);
+		dock->setFloating(false);
+	}
+
+	bool visible = obs_data_get_bool(saveData, "dock_visible");
+	dock->setVisible(visible);
 
 	obs_data_set_default_bool(saveData, "grid_mode", true);
 	bool grid = obs_data_get_bool(saveData, "grid_mode");
