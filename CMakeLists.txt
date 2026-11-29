@@ -38,6 +38,8 @@ endif()
 target_sources(
   ${CMAKE_PROJECT_NAME}
   PRIVATE
+    src/audio/SoundGain.cpp
+    src/audio/SoundGain.hpp
     src/components/AbsoluteSlider.cpp
     src/components/AbsoluteSlider.hpp
     src/components/ClickableLabel.hpp

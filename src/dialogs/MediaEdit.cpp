@@ -10,6 +10,8 @@
 #include <QFileDialog>
 #include <QStandardPaths>
 
+#include <cmath>
+
 #include "moc_MediaEdit.cpp"
 
 #define QTStr(str) QString(obs_module_text(str))
@@ -20,6 +22,9 @@ MediaEdit::MediaEdit(QWidget *parent) : QDialog(parent), ui(new Ui_MediaEdit)
 	obs_frontend_push_ui_translation(obs_module_get_string);
 	ui->setupUi(this);
 	obs_frontend_pop_ui_translation();
+
+	connect(ui->volume, &QSlider::valueChanged, this,
+		[this](int v) { ui->volumeLabel->setText(QString::number(v) + "%"); });
 }
 
 MediaEdit::~MediaEdit() {}
@@ -55,6 +60,17 @@ void MediaEdit::setLoopChecked(bool checked)
 bool MediaEdit::loopChecked()
 {
 	return ui->loop->isChecked();
+}
+
+void MediaEdit::setVolume(float volume)
+{
+	ui->volume->setValue((int)std::lround(volume * 100.0f));
+	ui->volumeLabel->setText(QString::number(ui->volume->value()) + "%");
+}
+
+float MediaEdit::getVolume()
+{
+	return (float)ui->volume->value() / 100.0f;
 }
 
 void MediaEdit::on_browseButton_clicked()

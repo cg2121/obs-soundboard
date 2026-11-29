@@ -13,6 +13,7 @@
 #include "components/MediaControls.hpp"
 #include "dialogs/MediaEdit.hpp"
 #include "models/MediaData.hpp"
+#include "audio/SoundGain.hpp"
 
 #include <QAction>
 #include <QDockWidget>
@@ -154,6 +155,10 @@ void Soundboard::createSource()
 	}
 
 	obs_set_output_source(63, source);
+
+	/* Per-sound volume goes through our own filter, so the mixer fader
+	 * stays the master volume of the soundboard */
+	SoundGainGet(source);
 }
 
 OBSDataArray Soundboard::saveMedia()
@@ -319,6 +324,8 @@ void Soundboard::clear()
 
 void Soundboard::play(MediaObj *obj)
 {
+	SoundGainSet(source, obj->getVolume());
+
 	QString path = obj->getPath();
 
 	if (prevPath == path) {
@@ -377,6 +384,7 @@ void Soundboard::on_actionAdd_triggered()
 
 		MediaObj *obj = add(name, path);
 		obj->setLoopEnabled(loop);
+		obj->setVolume(edit.getVolume());
 	};
 
 	connect(&edit, &QDialog::accepted, this, added);
@@ -402,6 +410,7 @@ void Soundboard::on_actionEdit_triggered()
 		obj->setName(name);
 		obj->setPath(path);
 		obj->setLoopEnabled(loop);
+		obj->setVolume(edit.getVolume());
 	};
 
 	connect(&edit, &QDialog::accepted, this, edited);
@@ -409,6 +418,7 @@ void Soundboard::on_actionEdit_triggered()
 	edit.setName(obj->getName());
 	edit.setPath(obj->getPath());
 	edit.setLoopChecked(obj->loopEnabled());
+	edit.setVolume(obj->getVolume());
 	edit.exec();
 
 	prevPath = "";
@@ -477,6 +487,7 @@ void Soundboard::on_actionDuplicate_triggered()
 	bool loop = obj->loopEnabled();
 	MediaObj *newObj = add(name, path);
 	newObj->setLoopEnabled(loop);
+	newObj->setVolume(obj->getVolume());
 }
 
 void Soundboard::on_list_customContextMenuRequested(const QPoint &pos)
@@ -644,6 +655,8 @@ OBS_MODULE_USE_DEFAULT_LOCALE("Soundboard", "en-US")
 bool obs_module_load(void)
 {
 	blog(LOG_INFO, "Soundboard plugin version %s is loaded", PLUGIN_VERSION);
+
+	SoundGainRegister();
 
 	return true;
 }
